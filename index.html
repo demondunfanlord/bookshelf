@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Моя книжная полка</title>
+<style>
+*{box-sizing:border-box} body{margin:0;padding:20px;background:#171411;color:#f0e9e2;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1120px;margin:0 auto} h1{font-size:22px;font-weight:600;margin:0 0 8px} p{margin:0 0 16px;color:#c9bdb2}
+.toolbar{display:flex;gap:10px;align-items:end;margin:16px 0;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:4px;min-width:130px;flex:1}.field label{font-size:12px;color:#c9bdb2}.field input,.field select{width:100%;min-height:40px;border:1px solid #806b5d;border-radius:9px;padding:8px 10px;background:#211914;color:#f6eee7;font:inherit}button{border:1px solid #806b5d;border-radius:10px;padding:10px 14px;background:#30251e;color:#f6eee7;font:inherit;cursor:pointer}button.primary{background:#72503a;border-color:#a17b5d}button:disabled{opacity:.45;cursor:not-allowed}.status{font-size:13px;color:#c9bdb2;min-height:20px;margin:0 0 10px}.book-spine{cursor:grab;touch-action:none}.book-spine:active{cursor:grabbing}.book-spine.selected .spine-body{stroke:#f2d5a5;stroke-width:4}.book-label{font:600 13px system-ui,sans-serif;fill:#fff4e8;pointer-events:none}.book-author{font:10px system-ui,sans-serif;fill:#f1dfca;pointer-events:none}
+.stage{background:#241c17;border:1px solid #5b493d;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px #0006} svg{display:block;width:100%;height:auto}
+.note{font-size:13px;margin-top:12px;color:#b5a69a}
+</style></head><body><main>
+<h1>Моя книжная полка</h1>
+<p>Загрузи библиотеку LipPet и расставляй свои книги по секциям: перетаскивай корешки, меняй порядок и примеряй разные варианты.</p>
+<div class="toolbar">
+  <label class="field" style="max-width:320px"><span>Импорт ZIP-архива LipPet</span><input id="lipPetImport" type="file" accept=".zip,application/zip"></label>
+  <label class="field" style="max-width:320px"><span>Или выбери распакованную папку LipPet</span><input id="lipPetFolder" type="file" webkitdirectory directory multiple></label>
+  <span class="status" id="importStatus" aria-live="polite">Выбери ZIP-архив или всю распакованную папку. Книги без изображений корешков будут пропущены.</span>
+</div>
+<div class="toolbar" style="margin-top:0">
+  <button id="numbers" type="button">Показать номера секций</button>
+  <button id="deleteBook" type="button" disabled>Убрать выбранную с полки</button>
+  <button id="clearShelf" type="button">Убрать все с полки</button>
+  <span class="status" id="status" aria-live="polite">Сначала импортируй библиотеку LipPet.</span>
+</div>
+<div id="libraryPanel" style="display:none;margin:12px 0;padding:14px;background:#241c17;border:1px solid #5b493d;border-radius:12px">
+  <strong>Книги, которые пока не стоят на полке</strong>
+  <p class="note">Нажми «На полку», чтобы поставить книгу в первую секцию. Затем её можно перетащить в другое место.</p>
+  <div id="libraryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px"></div>
+</div>
+<div class="stage"><svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1160" viewBox="0 0 1320 1160">
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b77c48"/><stop offset=".48" stop-color="#a96836"/><stop offset="1" stop-color="#986033"/></linearGradient>
+  <linearGradient id="plank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bd8752"/><stop offset=".18" stop-color="#b77b45"/><stop offset="1" stop-color="#9b6236"/></linearGradient>
+  <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#100c0b"/><stop offset=".18" stop-color="#302019"/><stop offset=".52" stop-color="#211711"/><stop offset=".84" stop-color="#38251b"/><stop offset="1" stop-color="#100c0b"/></linearGradient>
+  <linearGradient id="boardFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#594033"/><stop offset=".12" stop-color="#38271f"/><stop offset=".82" stop-color="#231914"/><stop offset="1" stop-color="#100c0a"/></linearGradient>
+  <linearGradient id="cavity" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0908"/><stop offset=".45" stop-color="#19120f"/><stop offset="1" stop-color="#0e0b09"/></linearGradient>
+  <linearGradient id="backPanel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#211711"/><stop offset=".48" stop-color="#2c1f17"/><stop offset="1" stop-color="#1b120e"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="17"/></filter>
+  <pattern id="grain" width="260" height="50" patternUnits="userSpaceOnUse"><path d="M0 12 C60 8 100 19 160 12 S220 11 260 14" stroke="#e7b77c" stroke-width="1" opacity=".10" fill="none"/><path d="M0 34 C75 29 120 40 180 32 S225 34 260 30" stroke="#512f1b" stroke-width="1.3" opacity=".16" fill="none"/></pattern>
+</defs>
+<!-- Warm timber wall behind the unit -->
+<rect width="1320" height="1160" fill="url(#wall)"/>
+<g opacity=".9">
+  <rect x="0" y="82" width="1320" height="150" fill="url(#plank)"/>
+  <rect x="0" y="237" width="1320" height="150" fill="url(#plank)"/>
+  <rect x="0" y="392" width="1320" height="150" fill="url(#plank)"/>
+  <rect x="0" y="547" width="1320" height="150" fill="url(#plank)"/>
+  <rect x="0" y="702" width="1320" height="150" fill="url(#plank)"/>
+  <rect x="0" y="857" width="1320" height="150" fill="url(#plank)"/>
+  <rect x="0" y="1012" width="1320" height="148" fill="url(#plank)"/>
+  <rect y="80" width="1320" height="1080" fill="url(#grain)"/>
+  <g stroke="#6e452a" stroke-width="5" opacity=".46"><path d="M0 232 H1320 M0 387 H1320 M0 542 H1320 M0 697 H1320 M0 852 H1320 M0 1007 H1320"/></g>
+  <g stroke="#e2b37b" stroke-width="2" opacity=".28"><path d="M0 237 H1320 M0 392 H1320 M0 547 H1320 M0 702 H1320 M0 857 H1320 M0 1012 H1320"/></g>
+</g>
+<!-- Soft cast shadow -->
+<path d="M25 25 H1300 V1160 H25 Z" fill="#160d08" opacity=".24" filter="url(#shadow)"/>
+<!-- Recessed interiors, exactly six sections -->
+
+    <g class="section" id="section-1">
+      <rect x="678" y="42" width="582" height="210" fill="url(#cavity)"/>
+      <path d="M678,42 L706,66 L706,228 L678,252 Z" fill="#100d0c" opacity=".8"/>
+      <path d="M1260,42 L1232,66 L1232,228 L1260,252 Z" fill="#0e0b0a" opacity=".62"/>
+      <path d="M678,42 L1260,42 L1232,66 L706,66 Z" fill="#090706" opacity=".55"/>
+      <rect x="706" y="66" width="526" height="162" fill="url(#backPanel)"/>
+      <path d="M706,74 H1232" stroke="#604638" stroke-width="2" opacity=".12"/>
+      <text class="section-number" x="969.0" y="156.0" text-anchor="middle">1</text>
+    </g>
+    <g class="section" id="section-2">
+      <rect x="678" y="276" width="582" height="244" fill="url(#cavity)"/>
+      <path d="M678,276 L706,300 L706,496 L678,520 Z" fill="#100d0c" opacity=".8"/>
+      <path d="M1260,276 L1232,300 L1232,496 L1260,520 Z" fill="#0e0b0a" opacity=".62"/>
+      <path d="M678,276 L1260,276 L1232,300 L706,300 Z" fill="#090706" opacity=".55"/>
+      <rect x="706" y="300" width="526" height="196" fill="url(#backPanel)"/>
+      <path d="M706,308 H1232" stroke="#604638" stroke-width="2" opacity=".12"/>
+      <text class="section-number" x="969.0" y="407.0" text-anchor="middle">2</text>
+    </g>
+    <g class="section" id="section-3">
+      <rect x="678" y="544" width="582" height="248" fill="url(#cavity)"/>
+      <path d="M678,544 L706,568 L706,768 L678,792 Z" fill="#100d0c" opacity=".8"/>
+      <path d="M1260,544 L1232,568 L1232,768 L1260,792 Z" fill="#0e0b0a" opacity=".62"/>
+      <path d="M678,544 L1260,544 L1232,568 L706,568 Z" fill="#090706" opacity=".55"/>
+      <rect x="706" y="568" width="526" height="200" fill="url(#backPanel)"/>
+      <path d="M706,576 H1232" stroke="#604638" stroke-width="2" opacity=".12"/>
+      <text class="section-number" x="969.0" y="677.0" text-anchor="middle">3</text>
+    </g>
+    <g class="section" id="section-4">
+      <rect x="66" y="276" width="576" height="244" fill="url(#cavity)"/>
+      <path d="M66,276 L94,300 L94,496 L66,520 Z" fill="#100d0c" opacity=".8"/>
+      <path d="M642,276 L614,300 L614,496 L642,520 Z" fill="#0e0b0a" opacity=".62"/>
+      <path d="M66,276 L642,276 L614,300 L94,300 Z" fill="#090706" opacity=".55"/>
+      <rect x="94" y="300" width="520" height="196" fill="url(#backPanel)"/>
+      <path d="M94,308 H614" stroke="#604638" stroke-width="2" opacity=".12"/>
+      <text class="section-number" x="354.0" y="407.0" text-anchor="middle">4</text>
+    </g>
+    <g class="section" id="section-5">
+      <rect x="66" y="544" width="576" height="248" fill="url(#cavity)"/>
+      <path d="M66,544 L94,568 L94,768 L66,792 Z" fill="#100d0c" opacity=".8"/>
+      <path d="M642,544 L614,568 L614,768 L642,792 Z" fill="#0e0b0a" opacity=".62"/>
+      <path d="M66,544 L642,544 L614,568 L94,568 Z" fill="#090706" opacity=".55"/>
+      <rect x="94" y="568" width="520" height="200" fill="url(#backPanel)"/>
+      <path d="M94,576 H614" stroke="#604638" stroke-width="2" opacity=".12"/>
+      <text class="section-number" x="354.0" y="677.0" text-anchor="middle">5</text>
+    </g>
+    <g class="section" id="section-6">
+      <rect x="66" y="816" width="576" height="298" fill="url(#cavity)"/>
+      <path d="M66,816 L94,840 L94,1090 L66,1114 Z" fill="#100d0c" opacity=".8"/>
+      <path d="M642,816 L614,840 L614,1090 L642,1114 Z" fill="#0e0b0a" opacity=".62"/>
+      <path d="M66,816 L642,816 L614,840 L94,840 Z" fill="#090706" opacity=".55"/>
+      <rect x="94" y="840" width="520" height="250" fill="url(#backPanel)"/>
+      <path d="M94,848 H614" stroke="#604638" stroke-width="2" opacity=".12"/>
+      <text class="section-number" x="354.0" y="974.0" text-anchor="middle">6</text>
+    </g>
+<!-- Books are rendered here, in front of the back panels and behind the wooden frame. -->
+<g id="books-layer"></g>
+<!-- Structural boards: outer frame, central upright and three shared shelf levels -->
+<g>
+  <!-- left and right outer uprights -->
+  <rect x="42" y="252" width="24" height="886" fill="url(#boardFace)"/>
+  <rect x="1260" y="18" width="24" height="798" fill="url(#boardFace)"/>
+  <!-- central full-height divider -->
+  <rect x="642" y="18" width="36" height="1120" fill="url(#boardFace)"/>
+  <!-- upper-right cap -->
+  <rect x="642" y="18" width="642" height="24" fill="url(#boardFace)"/>
+  <!-- left upper cap, aligned with the divider between right sections 1 and 2 -->
+  <rect x="42" y="252" width="1242" height="24" fill="url(#boardFace)"/>
+  <!-- shared shelves at the two internal levels -->
+  <rect x="42" y="520" width="1242" height="24" fill="url(#boardFace)"/>
+  <rect x="42" y="792" width="1242" height="24" fill="url(#boardFace)"/>
+  <!-- separate lower boundaries of the two staggered blocks -->
+  <rect x="642" y="792" width="642" height="24" fill="url(#boardFace)"/>
+  <rect x="42" y="1114" width="636" height="24" fill="url(#boardFace)"/>
+  <!-- front-edge highlights -->
+  <g stroke="#8a6c58" stroke-width="2.3" opacity=".72" fill="none">
+    <path d="M46 254 H1282 M644 20 H1281"/>
+    <path d="M44 522 H1282 M44 794 H1282"/>
+    <path d="M44 1116 H676 M644 794 H1282"/>
+  </g>
+  <!-- subtle end grain texture -->
+  <g stroke="#9b7962" stroke-width="1" opacity=".18"><path d="M48 300 V1080 M660 35 V1110 M1272 40 V790"/></g>
+</g>
+<style>.section-number{font:600 36px Arial,sans-serif;fill:#d7c5b4;opacity:0;paint-order:stroke;stroke:#20140f;stroke-width:3px;transition:opacity .2s}.show-numbers .section-number{opacity:.78}</style></svg></div>
+<p class="note">Нумерация: 1–3 справа сверху вниз, 4–6 слева сверху вниз. Размеры корешков условные — для примерной визуальной расстановки.</p>
+</main><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script>
+const svg=document.querySelector('svg');
+const layer=document.getElementById('books-layer');
+const statusEl=document.getElementById('status');
+const deleteBtn=document.getElementById('deleteBook');
+const storageKey='my-bookshelf-v2';
+const areas={1:{x:706,y:66,w:526,h:162},2:{x:706,y:300,w:526,h:196},3:{x:706,y:568,w:526,h:200},4:{x:94,y:300,w:520,h:196},5:{x:94,y:568,w:520,h:200},6:{x:94,y:840,w:520,h:250}};
+let books=[],selectedId=null,drag=null;
+const spineImages=new Map();
+const spineRatios=new Map();
+const DB_NAME='my-bookshelf-images-v2',DB_STORE='spines';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(DB_STORE);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function putImage(id,blob){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
+async function getImage(id){const db=await openDB();return new Promise((resolve,reject)=>{const r=db.transaction(DB_STORE).objectStore(DB_STORE).get(id);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);});}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(books));}catch(e){statusEl.textContent='Не удалось сохранить расстановку в браузере.';}}
+async function makeObjectUrl(id,blob){
+ const old=spineImages.get(id);if(old)URL.revokeObjectURL(old);
+ spineImages.set(id,URL.createObjectURL(blob));
+ try{const bitmap=await createImageBitmap(blob);spineRatios.set(id,bitmap.width/bitmap.height);bitmap.close();}catch(e){}
+}
+async function hydrateImages(){for(const b of books){try{const blob=await getImage(b.id);if(blob){await makeObjectUrl(b.id,blob);b.ratio=spineRatios.get(b.id)||b.ratio;}}catch(e){}}render();}
+try{books=JSON.parse(localStorage.getItem(storageKey)||'[]');if(!Array.isArray(books))books=[];}catch(e){books=[];}
+function renderLibrary(){
+ const panel=$('libraryPanel'),list=$('libraryList'),available=books.filter(b=>!Number(b.section));
+ panel.style.display=books.length?'block':'none';list.innerHTML='';
+ for(const b of available){
+  const row=document.createElement('div');row.dataset.id=b.id;row.style.cssText='display:flex;align-items:center;gap:9px;padding:7px;background:#30251e;border-radius:8px;min-width:0';
+  const img=spineImages.get(b.id);row.innerHTML=`<span style="width:22px;height:54px;flex:none;background:#594033;border-radius:2px"></span><span style="font-size:12px;min-width:0;flex:1;overflow-wrap:anywhere">${esc(b.title)}<br><span style="color:#b5a69a">${esc(b.author||'')}</span></span><button type="button" style="padding:6px 9px">На полку</button>`;
+  if(img){const im=document.createElement('img');im.src=img;im.style.cssText='width:auto;max-width:38px;height:54px;object-fit:contain;flex:none';row.replaceChild(im,row.firstElementChild);}
+  row.querySelector('button').addEventListener('click',()=>{b.section=1;save();render();});
+  list.appendChild(row);
+ }
+}
+async function importLipPet(file){
+ const info=$('importStatus');info.textContent='Читаю архив…';
+ try{
+  if(!window.JSZip)throw new Error('Не удалось загрузить модуль ZIP. Проверь подключение к интернету и обнови страницу.');
+  const zip=await JSZip.loadAsync(file);
+  await importLipPetFiles(Object.values(zip.files).filter(f=>!f.dir).map(f=>({name:f.name,read:()=>f.async('blob'),text:()=>f.async('string')})));
+ }catch(err){info.textContent='Ошибка импорта: '+err.message;}
+}
+async function importLipPetFolder(fileList){
+ const info=$('importStatus');info.textContent='Читаю выбранную папку…';
+ try{
+  const files=Array.from(fileList).map(f=>({name:f.webkitRelativePath||f.name,read:()=>Promise.resolve(f),text:()=>f.text()}));
+  await importLipPetFiles(files);
+ }catch(err){info.textContent='Ошибка импорта: '+err.message;}
+}
+async function importLipPetFiles(files){
+ const info=$('importStatus');
+ const jsonFile=files.find(f=>f.name.toLowerCase().endsWith('.json'));
+ if(!jsonFile)throw new Error('В выбранном архиве или папке не найден JSON-файл библиотеки.');
+ const data=JSON.parse(await jsonFile.text()),mapping=data?._litpet?.images||{};
+ const byPath=new Map(files.map(f=>[f.name.replace(/\\/g,'/').toLowerCase(),f]));
+ const byBase=new Map(files.map(f=>[f.name.split('/').pop().toLowerCase(),f]));
+ const candidates=(data.books||[]).filter(b=>typeof b.spine_url==='string'&&b.spine_url.trim());
+ let count=0,skipped=0;
+ for(let i=0;i<candidates.length;i++){
+  const source=candidates[i],relative=mapping[source.spine_url];
+  const normalized=typeof relative==='string'?relative.replace(/\\/g,'/').replace(/^\\.?\//,'').toLowerCase():'';
+  const entry=(normalized&&byPath.get(normalized))|| (normalized&&byBase.get(normalized.split('/').pop())) || (byBase.get(String(source.spine_url).split('/').pop().toLowerCase()));
+  if(!entry){skipped++;continue;}
+  const blob=await entry.read(),id='lipet-'+source.id;await putImage(id,blob);
+  const old=books.find(b=>b.id===id);
+  const book={id,title:source.title||'Без названия',author:source.author||'',section:old?Number(old.section)||0:0,imported:true};
+  books=books.filter(b=>b.id!==id);books.push(book);await makeObjectUrl(id,blob);const imported=books.find(x=>x.id===id);if(imported)imported.ratio=spineRatios.get(id)||imported.ratio;count++;
+  if(i%8===0)info.textContent=`Загружаю книги: ${i+1} из ${candidates.length}…`;
+ }
+ save();render();info.textContent=`Импортировано ${count} книг с корешками.${skipped?` Не удалось найти изображения для ${skipped}.`:''}`;
+}
+$('lipPetImport').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)importLipPet(f);e.target.value='';});
+$('lipPetFolder').addEventListener('change',e=>{if(e.target.files?.length)importLipPetFolder(e.target.files);e.target.value='';});
+function bookWidth(book,height){const ratio=spineRatios.get(book.id)||Number(book.ratio)||0.19;return Math.max(18,Math.min(58,height*ratio));}
+function bookHeight(book,area){const seed=parseInt(String(book.id).slice(-3),36)||17;return Math.min(area.h-16,Math.max(92,area.h-24-(seed%42)));}
+function render(){
+ layer.innerHTML='';
+ for(let n=1;n<=6;n++){
+  const a=areas[n],list=books.filter(b=>Number(b.section)===n);let x=a.x+7;
+  for(const b of list){
+   const h=bookHeight(b,a),w=bookWidth(b,h),y=a.y+a.h-h-5;
+   if(x+w>a.x+a.w-4)break;
+   const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','book-spine'+(b.id===selectedId?' selected':''));g.dataset.id=b.id;g.style.cursor='grab';
+   const url=spineImages.get(b.id);
+   g.innerHTML=url?`<rect class="spine-body" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#211711" stroke="#160f0c" stroke-width="2"/><image href="${url}" x="${x+1}" y="${y+1}" width="${w-2}" height="${h-2}" preserveAspectRatio="xMidYMid meet"/>`:`<rect class="spine-body" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#76503d" stroke="#160f0c" stroke-width="2"/><text class="book-label" transform="translate(${x+w/2},${y+h*.58}) rotate(-90)" text-anchor="middle">${esc(b.title)}</text>`;
+   layer.appendChild(g);g.addEventListener('pointerdown',startDrag);g.addEventListener('click',()=>{selectedId=b.id;render();});x+=w+3;
+  }
+ }
+ deleteBtn.disabled=!selectedId||!books.some(b=>b.id===selectedId&&Number(b.section)>0);
+ const onShelf=books.filter(b=>Number(b.section)>0).length;
+ statusEl.textContent=`На полке: ${onShelf} из ${books.length}. Перетаскивай корешки между секциями и меняй их порядок.`;
+ renderLibrary();
+}
+function point(evt){const p=svg.createSVGPoint();p.x=evt.clientX;p.y=evt.clientY;return p.matrixTransform(svg.getScreenCTM().inverse());}
+function startDrag(evt){if(evt.button!==undefined&&evt.button!==0)return;evt.preventDefault();const id=evt.currentTarget.dataset.id;selectedId=id;const p=point(evt);drag={id,startX:p.x,startY:p.y,moved:false};window.addEventListener('pointermove',moveDrag);window.addEventListener('pointerup',endDrag,{once:true});}
+function moveDrag(evt){if(!drag)return;const p=point(evt);if(Math.abs(p.x-drag.startX)+Math.abs(p.y-drag.startY)>5)drag.moved=true;}
+function endDrag(evt){window.removeEventListener('pointermove',moveDrag);if(!drag)return;const p=point(evt),item=books.find(b=>b.id===drag.id);if(item&&drag.moved){let target=0;for(const [n,a] of Object.entries(areas)){if(p.x>=a.x&&p.x<=a.x+a.w&&p.y>=a.y&&p.y<=a.y+a.h){target=Number(n);break;}}
+  if(target){const targetList=books.filter(b=>Number(b.section)===target&&b.id!==item.id);const before=targetList.find(b=>{const idx=books.indexOf(b);return p.x<positionCenter(targetList,b,target);});item.section=target;const oldIndex=books.indexOf(item);books.splice(oldIndex,1);let insert=before?books.indexOf(before):books.length;books.splice(insert,0,item);}
+  else if(p.y>1160||p.y<0){item.section=0;}
+  save();
+ }drag=null;render();}
+function positionCenter(list,book,section){const a=areas[section];let x=a.x+7;for(const b of list){const h=bookHeight(b,a),w=bookWidth(b,h);if(b.id===book.id)return x+w/2;x+=w+3;}return x;}
+deleteBtn.addEventListener('click',()=>{const b=books.find(x=>x.id===selectedId);if(b){b.section=0;selectedId=null;save();render();}});
+$('clearShelf').addEventListener('click',()=>{books.forEach(b=>b.section=0);selectedId=null;save();render();});
+$('numbers').addEventListener('click',()=>{svg.classList.toggle('show-numbers');$('numbers').textContent=svg.classList.contains('show-numbers')?'Скрыть номера секций':'Показать номера секций';});
+render();hydrateImages();
+</script></body></html>
